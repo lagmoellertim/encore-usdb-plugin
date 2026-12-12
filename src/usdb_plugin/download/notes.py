@@ -1,0 +1,91 @@
+"""Fetching and parsing song notes and metadata from USDB."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from usdb_plugin.download import meta_tags
+from usdb_plugin.usdb.client import UsdbClient
+from usdb_plugin.usdb.pages import parse_txt_page
+
+logger = logging.getLogger(__name__)
+
+
+def _fallback_parse_meta_tags(tag_line: str) -> dict[str, Any]:
+    """Fallback parser for #VIDEO meta tags if meta_tags.parse is a stub."""
+    tags: dict[str, Any] = {}
+    if not tag_line:
+        return tags
+
+    # Split by comma (ignoring escaped %2C)
+    parts = tag_line.split(",")
+    for part in parts:
+        part = part.strip()
+        if not part or "=" not in part:
+            continue
+        key, val = part.split("=", 1)
+        key = key.strip()
+        val = val.strip()
+        if not key:
+            continue
+        tags[key] = val
+    return tags
+
+
+async def fetch_notes(client: UsdbClient, song_id: str) -> tuple[str, dict[str, Any]]:
+    """Fetch song txt notes from USDB and parse its #VIDEO meta tags.
+
+    Raises SongNotFoundError("This song isn't on USDB any more") for deleted songs.
+    """
+    logger.info("Fetching txt notes for song %s", song_id)
+    response = await client.post(
+        f"/index.php?link=gettxt&id={song_id}",
+        data={"wd": "1"},
+    )
+    txt_content = parse_txt_page(response.text)
+
+    # Find the #VIDEO meta tag line
+    tags: dict[str, Any] = {}
+    for line in txt_content.splitlines():
+        line_clean = line.strip()
+        if line_clean.upper().startswith("#VIDEO:"):
+            raw_tags = line_clean[7:].strip()
+            tags = meta_tags.parse(raw_tags)
+            if not tags:
+                tags = _fallback_parse_meta_tags(raw_tags)
+            break
+        elif line_clean.upper().startswith("#VIDEO "):
+            raw_tags = line_clean[6:].strip()
+            tags = meta_tags.parse(raw_tags)
+            if not tags:
+                tags = _fallback_parse_meta_tags(raw_tags)
+            break
+
+    return txt_content, tags
+
+
+def parse_artist_title(txt: str) -> tuple[str, str]:
+    """Extract artist and title from song txt headers."""
+    artist = "Unknown Artist"
+    title = "Unknown Title"
+
+    for line in txt.splitlines():
+        line_s = line.strip()
+        if line_s.upper().startswith("#ARTIST:"):
+            artist = line_s[8:].strip()
+        elif line_s.upper().startswith("#TITLE:"):
+            title = line_s[7:].strip()
+
+    return artist, title
+
+
+def is_duet_txt(txt: str) -> bool:
+    """Check if the song txt represents a duet chart."""
+    for line in txt.splitlines():
+        line_upper = line.strip().upper()
+        if line_upper.startswith("#P1:") or line_upper.startswith("#P2:"):
+            return True
+        if line_upper in ("P1", "P2", "P 1", "P 2"):
+            return True
+    return False

@@ -1,0 +1,597 @@
+{
+  "x-encore-commit": "0df421f24147889eb13f6f6d8f0cb69865c735ac",
+  "components": {
+    "schemas": {
+      "AppInfo": {
+        "description": "Host application information sent in `initialize`.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CancelParams": {
+        "description": "Parameters for `$/cancel` notification (host -> plugin).",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RequestId"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "DownloadParams": {
+        "description": "Parameters for `download` request (host -> plugin).",
+        "properties": {
+          "resultId": {
+            "type": "string"
+          },
+          "stagingDir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resultId",
+          "stagingDir"
+        ],
+        "type": "object"
+      },
+      "DownloadProgressParams": {
+        "description": "Parameters for `download/progress` notification (plugin -> host).",
+        "properties": {
+          "fraction": {
+            "format": "double",
+            "type": "number"
+          },
+          "requestId": {
+            "$ref": "#/components/schemas/RequestId"
+          },
+          "step": {
+            "$ref": "#/components/schemas/DownloadStep"
+          }
+        },
+        "required": [
+          "requestId",
+          "step"
+        ],
+        "type": "object"
+      },
+      "DownloadResult": {
+        "description": "Result returned by plugin for `download` request.",
+        "properties": {
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "type": "object"
+      },
+      "DownloadStep": {
+        "description": "Individual step reported in `download/progress`.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "InitializeParams": {
+        "description": "Parameters for the `initialize` request (host -> plugin).",
+        "properties": {
+          "api": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "app": {
+            "$ref": "#/components/schemas/AppInfo"
+          },
+          "cacheDir": {
+            "type": "string"
+          },
+          "dataDir": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "options": true,
+          "platform": {
+            "$ref": "#/components/schemas/PlatformInfo"
+          },
+          "pluginDir": {
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/PluginTools"
+          }
+        },
+        "required": [
+          "api",
+          "app",
+          "cacheDir",
+          "dataDir",
+          "locale",
+          "options",
+          "platform",
+          "pluginDir"
+        ],
+        "type": "object"
+      },
+      "InitializeResult": {
+        "description": "Result returned by plugin for `initialize` request.",
+        "properties": {
+          "api": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/PluginReadiness"
+          }
+        },
+        "required": [
+          "api"
+        ],
+        "type": "object"
+      },
+      "LogParams": {
+        "description": "Parameters for `log` notification (plugin -> host).",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "message"
+        ],
+        "type": "object"
+      },
+      "OptionsApplyParams": {
+        "description": "Parameters for `options/apply` request (host -> plugin).",
+        "properties": {
+          "options": true
+        },
+        "required": [
+          "options"
+        ],
+        "type": "object"
+      },
+      "PlatformInfo": {
+        "description": "Host platform information sent in `initialize`.",
+        "properties": {
+          "arch": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "arch",
+          "os"
+        ],
+        "type": "object"
+      },
+      "PluginReadiness": {
+        "description": "Plugin readiness reported in `initialize` response or `readiness/changed` notification.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "progress": {
+            "format": "double",
+            "type": "number"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready"
+        ],
+        "type": "object"
+      },
+      "PluginTools": {
+        "description": "Host-provided external tools available to the plugin (e.g. ffmpeg path).",
+        "properties": {
+          "ffmpeg": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RequestId": {
+        "anyOf": [
+          {
+            "format": "int64",
+            "type": "integer"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "description": "Request identifier in JSON-RPC 2.0 (number or string)."
+      },
+      "SearchParams": {
+        "description": "Parameters for `search` request (host -> plugin).",
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "query": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "limit"
+        ],
+        "type": "object"
+      },
+      "SearchResult": {
+        "description": "Result returned by plugin for `search` request.",
+        "properties": {
+          "nextCursor": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SourceResult"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "ShutdownParams": {
+        "description": "Parameters for `shutdown` request (host -> plugin).",
+        "type": "object"
+      },
+      "SourceResult": {
+        "description": "A song result returned by a song source plugin.",
+        "properties": {
+          "addedAt": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string"
+          },
+          "creator": {
+            "type": "string"
+          },
+          "duet": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "genre": {
+            "type": "string"
+          },
+          "goldenNotes": {
+            "type": "boolean"
+          },
+          "hasVideo": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "preview": {
+            "type": "string"
+          },
+          "rating": {
+            "format": "double",
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "views": {
+            "format": "uint64",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "year": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "artist",
+          "id",
+          "title"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "JSON-RPC 2.0 protocol for Encore plugins and song sources (Encore doc-33).",
+    "title": "Encore Plugin Protocol",
+    "version": "1"
+  },
+  "methods": [
+    {
+      "description": "Host to plugin. Always the first request sent when starting a plugin process. Answered by the plugin.",
+      "name": "initialize",
+      "params": [
+        {
+          "description": "Initialization parameters",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/InitializeParams"
+          }
+        }
+      ],
+      "result": {
+        "description": "Initialization result with API version and optional readiness",
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/InitializeResult"
+        }
+      },
+      "summary": "Initialize plugin (host -> plugin)",
+      "tags": [
+        {
+          "name": "host-to-plugin"
+        }
+      ],
+      "x-direction": "host-to-plugin"
+    },
+    {
+      "description": "Plugin to host notification whenever readiness changes.",
+      "name": "readiness/changed",
+      "params": [
+        {
+          "description": "Current readiness state",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/PluginReadiness"
+          }
+        }
+      ],
+      "summary": "Plugin readiness changed (plugin -> host)",
+      "tags": [
+        {
+          "name": "plugin-to-host"
+        }
+      ],
+      "x-direction": "plugin-to-host"
+    },
+    {
+      "description": "Host to plugin. Sent when options are changed in Settings. Answered by the plugin.",
+      "name": "options/apply",
+      "params": [
+        {
+          "description": "Option key-value map",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/OptionsApplyParams"
+          }
+        }
+      ],
+      "result": {
+        "description": "Empty response acknowledging options applied",
+        "name": "result",
+        "schema": {
+          "type": "null"
+        }
+      },
+      "summary": "Apply plugin options (host -> plugin)",
+      "tags": [
+        {
+          "name": "host-to-plugin"
+        }
+      ],
+      "x-direction": "host-to-plugin"
+    },
+    {
+      "description": "Plugin to host notification for messages that should reach the app log at a given level.",
+      "name": "log",
+      "params": [
+        {
+          "description": "Log message parameters",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/LogParams"
+          }
+        }
+      ],
+      "summary": "Log notification (plugin -> host)",
+      "tags": [
+        {
+          "name": "plugin-to-host"
+        }
+      ],
+      "x-direction": "plugin-to-host"
+    },
+    {
+      "description": "Host to plugin notification when the host no longer needs a request's answer.",
+      "name": "$/cancel",
+      "params": [
+        {
+          "description": "Cancellation parameters naming the request id",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CancelParams"
+          }
+        }
+      ],
+      "summary": "Cancel request notification (host -> plugin)",
+      "tags": [
+        {
+          "name": "host-to-plugin"
+        }
+      ],
+      "x-direction": "host-to-plugin"
+    },
+    {
+      "description": "Host to plugin. Tells the plugin process to shut down cleanly. Answered by the plugin.",
+      "name": "shutdown",
+      "params": [
+        {
+          "description": "Shutdown parameters",
+          "name": "params",
+          "schema": {
+            "$ref": "#/components/schemas/ShutdownParams"
+          }
+        }
+      ],
+      "result": {
+        "description": "Empty response acknowledging shutdown",
+        "name": "result",
+        "schema": {
+          "type": "null"
+        }
+      },
+      "summary": "Shutdown plugin (host -> plugin)",
+      "tags": [
+        {
+          "name": "host-to-plugin"
+        }
+      ],
+      "x-direction": "host-to-plugin"
+    },
+    {
+      "description": "Host to plugin. Query text, sort order, or both. Answered by the plugin.",
+      "name": "search",
+      "params": [
+        {
+          "description": "Search and pagination parameters",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/SearchParams"
+          }
+        }
+      ],
+      "result": {
+        "description": "Matching song results and pagination cursor",
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/SearchResult"
+        }
+      },
+      "summary": "Search or browse songs (host -> plugin)",
+      "tags": [
+        {
+          "name": "host-to-plugin"
+        }
+      ],
+      "x-direction": "host-to-plugin"
+    },
+    {
+      "description": "Host to plugin. Leaves a ready song folder in stagingDir. Answered by the plugin.",
+      "name": "download",
+      "params": [
+        {
+          "description": "Download parameters naming the resultId and stagingDir",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/DownloadParams"
+          }
+        }
+      ],
+      "result": {
+        "description": "Result naming the relative txt file path",
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/DownloadResult"
+        }
+      },
+      "summary": "Download song into staging folder (host -> plugin)",
+      "tags": [
+        {
+          "name": "host-to-plugin"
+        }
+      ],
+      "x-direction": "host-to-plugin"
+    },
+    {
+      "description": "Plugin to host notification reporting current download step and fraction.",
+      "name": "download/progress",
+      "params": [
+        {
+          "description": "Download progress parameters",
+          "name": "params",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/DownloadProgressParams"
+          }
+        }
+      ],
+      "summary": "Download progress notification (plugin -> host)",
+      "tags": [
+        {
+          "name": "plugin-to-host"
+        }
+      ],
+      "x-direction": "plugin-to-host"
+    }
+  ],
+  "openrpc": "1.3.2"
+}

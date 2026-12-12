@@ -1,0 +1,46 @@
+api = 1
+
+[plugin]
+id = "usdb"
+name = "USDB"
+version = "0.1.0"
+description = "The UltraStar community song database"
+homepage = "https://usdb.animux.de"
+icon = "icon.png"
+
+[setup.default]
+command = "uv"
+args = ["sync", "--frozen", "--python-preference", "only-managed"]
+
+[run.default]
+command = "uv"
+args = ["run", "--frozen", "--python-preference", "only-managed", "-m", "usdb_plugin"]
+
+[[options]]
+key = "username"
+type = "text"
+label = "Username"
+help = "Leave empty and the plugin makes an account for you"
+
+[[options]]
+key = "password"
+type = "password"
+label = "Password"
+
+[[options]]
+key = "videoQuality"
+type = "select"
+label = "Video quality"
+default = "1080"
+choices = [{ value = "1080", label = "1080p" }, { value = "720", label = "720p" }, { value = "none", label = "No video" }]
+
+[[options]]
+key = "youtubeCookiesBrowser"
+type = "select"
+label = "Browser for YouTube cookies"
+help = "YouTube sometimes asks downloads to sign in. Pick the browser where you're signed in to YouTube. On a Mac, the first download asks for your Keychain password so the plugin can read that browser's cookies."
+default = "none"
+choices = [{ value = "none", label = "None" }, { value = "chrome", label = "Chrome" }, { value = "safari", label = "Safari" }, { value = "firefox", label = "Firefox" }, { value = "edge", label = "Edge" }, { value = "brave", label = "Brave" }]
+
+[source]
+sorts = ["newest", "views", "rating"]
