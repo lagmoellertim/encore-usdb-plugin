@@ -20,7 +20,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       # uv-managed Python only, as plugin.toml asks: its SQLite has FTS5 with the trigram tokenizer.
       - name: Install
         run: uv sync --frozen --python-preference only-managed
