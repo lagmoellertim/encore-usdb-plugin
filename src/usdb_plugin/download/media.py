@@ -145,6 +145,7 @@ async def audio_encoders(ffmpeg_path: str) -> set[str]:
             ffmpeg_path,
             "-hide_banner",
             "-encoders",
+            stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )

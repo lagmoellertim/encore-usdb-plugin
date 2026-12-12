@@ -152,6 +152,7 @@ class YtDlpManager:
         logger.info("Installing/updating yt-dlp and Deno into %s", self.ytdlp_dir)
         proc = await asyncio.create_subprocess_exec(
             *cmd,
+            stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -263,6 +264,7 @@ class YtDlpManager:
         logger.debug("Running yt-dlp command: %s", " ".join(cmd))
         proc = await asyncio.create_subprocess_exec(
             *cmd,
+            stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,
