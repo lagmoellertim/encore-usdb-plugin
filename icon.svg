@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- The USDB plugin's icon, in Encore's language (encore/apps/desktop/src-tauri/icons/icon.svg):
+       a black squircle with stage grain, Encore vermilion with its bloom, and Encore ivory.
+       A song database: three glowing discs stacked like a database, an ivory note in front.
+       icon.png is rendered from this file: rsvg-convert -w 512 -h 512 icon.svg -o icon.png -->
+  <defs>
+    <clipPath id="squircle-clip">
+      <rect x="44" y="44" width="424" height="424" rx="94" ry="94" />
+    </clipPath>
+
+    <linearGradient id="tile-rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.12" />
+      <stop offset="25%" stop-color="#FFFFFF" stop-opacity="0.03" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Encore vermilion, lit from the top -->
+    <linearGradient id="disc-side" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF401E" />
+      <stop offset="100%" stop-color="#D93A1A" />
+    </linearGradient>
+    <linearGradient id="disc-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6A45" />
+      <stop offset="100%" stop-color="#F04C28" />
+    </linearGradient>
+
+    <filter id="bloom" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <filter id="tile-grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" result="noise" />
+      <feColorMatrix type="matrix" values="
+        1 0 0 0 0
+        0 1 0 0 0
+        0 0 1 0 0
+        0 0 0 0.45 0" result="grain" />
+      <feComposite operator="in" in="grain" in2="SourceGraphic" result="maskedGrain" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#squircle-clip)">
+    <rect x="44" y="44" width="424" height="424" rx="94" ry="94" fill="#000000" />
+    <rect x="44" y="44" width="424" height="424" rx="94" ry="94" fill="#FFFFFF" filter="url(#tile-grain)" opacity="0.31" style="mix-blend-mode: screen;" />
+
+    <!-- The database: one cylinder cut into three discs by two black curves. The bloom glows behind it. -->
+    <clipPath id="stack-clip">
+      <path d="M 138 192 L 138 358 A 118 32 0 0 0 374 358 L 374 192 Z" />
+    </clipPath>
+    <g fill="#F04C28" filter="url(#bloom)" opacity="0.9">
+      <path d="M 138 192 L 138 358 A 118 32 0 0 0 374 358 L 374 192 Z" />
+      <ellipse cx="256" cy="192" rx="118" ry="32" />
+    </g>
+    <path d="M 138 192 L 138 358 A 118 32 0 0 0 374 358 L 374 192 Z" fill="url(#disc-side)" />
+    <g clip-path="url(#stack-clip)" fill="none" stroke="#000000" stroke-width="11">
+      <path d="M 120 240 A 136 37 0 0 0 392 240" />
+      <path d="M 120 300 A 136 37 0 0 0 392 300" />
+    </g>
+    <ellipse cx="256" cy="192" rx="118" ry="32" fill="url(#disc-top)" />
+
+    <!-- Ivory eighth note standing on the top disc -->
+    <g fill="#F4EFE6">
+      <ellipse cx="238" cy="198" rx="30" ry="21" transform="rotate(-20 238 198)" />
+      <rect x="254" y="92" width="14" height="108" rx="7" />
+      <path d="M 261 92 C 264 118 308 120 308 160 C 308 169 306 176 302 183 C 304 156 285 143 261 141 Z" />
+    </g>
+
+    <rect x="44" y="44" width="424" height="424" rx="94" ry="94" fill="none" stroke="url(#tile-rim)" stroke-width="1.5" />
+  </g>
+</svg>
