@@ -288,6 +288,15 @@ async def _run_download(
     client: UsdbClient | None = kwargs.get("_client")
     own_client = False
     if client is None:
+        # Reuse the app's signed-in client. USDB keeps one session per account,
+        # so a second sign-in here would end the session other downloads and
+        # the sync are using (their next page comes back signed out).
+        from usdb_plugin.app import get_app
+
+        shared = get_app().client
+        if shared is not None and shared.username:
+            client = shared
+    if client is None:
         options = _context.get("options") or {}
         base_url = os.environ.get("USDB_BASE_URL", "https://usdb.animux.de")
         client = UsdbClient(base_url=base_url)

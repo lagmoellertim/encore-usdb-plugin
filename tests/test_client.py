@@ -250,3 +250,43 @@ async def test_rate_limiter_ten_requests_reach_server_at_least_one_second_apart(
         for i in range(1, len(fake.request_times)):
             diff = fake.request_times[i] - fake.request_times[i - 1]
             assert diff >= 0.98, f"Request {i} arrived only {diff:.3f}s after request {i-1}"
+
+
+class OneSessionPerAccountTransport(httpx.AsyncBaseTransport):
+    """Fake USDB where each sign-in ends the account's previous session, as the real one does."""
+
+    def __init__(self) -> None:
+        self.current_token = 0
+        self.login_count = 0
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(0.01)
+        query = urllib.parse.parse_qs(request.url.query.decode("utf-8"))
+        if request.method == "POST" and "link" not in query:
+            self.login_count += 1
+            self.current_token += 1
+            return httpx.Response(
+                200,
+                text="<span class='gen'>Welcome</span>",
+                headers={"Set-Cookie": f"PHPSESSID=s{self.current_token}; path=/"},
+            )
+        if request.headers.get("cookie", "") != f"PHPSESSID=s{self.current_token}":
+            return httpx.Response(200, text="You are not logged in. Login to use this function.")
+        return httpx.Response(200, text="<textarea>#TITLE:Song</textarea>")
+
+
+@pytest.mark.asyncio
+async def test_concurrent_requests_after_session_loss_sign_in_once():
+    """Regression: parallel downloads found the session gone together; each signed in again,
+    ending the others' sessions, and their retries came back signed out ("No textarea")."""
+    fake = OneSessionPerAccountTransport()
+    async with UsdbClient(transport=fake, rate_limiter=UsdbRateLimiter(interval=0.001)) as client:
+        assert await client.login("user", "pass")
+        fake.current_token += 1  # someone else signed in with this account
+
+        responses = await asyncio.gather(
+            *(client.post(f"/index.php?link=gettxt&id={i}") for i in range(5))
+        )
+
+    assert all("<textarea>" in r.text for r in responses)
+    assert fake.login_count == 2  # the first sign-in and exactly one re-login

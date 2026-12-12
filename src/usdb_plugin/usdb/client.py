@@ -86,7 +86,8 @@ class UsdbClient:
         self.rate_limiter = rate_limiter if rate_limiter is not None else _default_rate_limiter
         self.username: str | None = None
         self.password: str | None = None
-        self._is_reauthenticating = False
+        self._relogin_lock = asyncio.Lock()
+        self._session_generation = 0
         self._client = httpx.AsyncClient(
             base_url=self.base_url,
             timeout=self.timeout,
@@ -114,6 +115,7 @@ class UsdbClient:
 
         self.username = username
         self.password = password
+        self._session_generation += 1
         return True
 
     async def request(
@@ -125,20 +127,23 @@ class UsdbClient:
         **kwargs: Any,
     ) -> httpx.Response:
         """Send an HTTP request observing the rate limit and re-signing in if needed."""
+        generation = self._session_generation
         await self.rate_limiter.wait()
         response = await self._client.request(method, url, **kwargs)
 
         if not _skip_auth_check and is_not_logged_in(response.text):
-            if not self._is_reauthenticating and self.username and self.password:
-                logger.info("USDB session expired; attempting silent re-login")
-                self._is_reauthenticating = True
-                try:
-                    relogin_ok = await self.login(self.username, self.password)
-                    if relogin_ok:
-                        # Retry original request once
-                        return await self.request(method, url, _skip_auth_check=True, **kwargs)
-                finally:
-                    self._is_reauthenticating = False
+            if self.username and self.password:
+                # Several requests can find the session gone at once; only the
+                # first signs in again, the others just retry on the new session.
+                async with self._relogin_lock:
+                    relogin_ok = True
+                    if self._session_generation == generation:
+                        logger.info("USDB session expired; attempting silent re-login")
+                        relogin_ok = await self.login(self.username, self.password)
+                if relogin_ok:
+                    response = await self.request(method, url, _skip_auth_check=True, **kwargs)
+                    if not is_not_logged_in(response.text):
+                        return response
 
             raise NotLoggedInError("Not logged in to USDB")
 

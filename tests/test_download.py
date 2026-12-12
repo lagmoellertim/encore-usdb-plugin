@@ -886,6 +886,54 @@ async def test_two_downloads_progress_carries_each_request_id(
 
 
 @pytest.mark.asyncio
+async def test_downloads_reuse_the_app_session_without_signing_in_again(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_usdb: FakeUsdbHttpServer,
+) -> None:
+    """Regression: each download signed in on its own client. USDB keeps one session per
+    account, so that ended the session of downloads already running ("No textarea")."""
+    monkeypatch.setenv("USDB_BASE_URL", f"http://127.0.0.1:{fake_usdb.port}")
+
+    def sign_ins() -> int:
+        return sum(1 for r in fake_usdb.request_log if r.path == "/")
+
+    async with FakeHost() as host:
+        fake_ffmpeg = setup_fake_ytdlp(host.data_dir, audio_delay=0.2)
+        await host.initialize(
+            tools={"ffmpeg": str(fake_ffmpeg)},
+            options={"username": "testuser", "password": "testpassword"},
+        )
+        # Let the start-up task sign in before the downloads start
+        for _ in range(100):
+            if sign_ins():
+                break
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(0.3)
+        before = sign_ins()
+        assert before == 1
+
+        futures = []
+        for i in range(3):
+            staging = host.cache_dir / f"staging_reuse_{i}"
+            staging.mkdir(parents=True, exist_ok=True)
+            _, fut = host.send_request_future(
+                "download",
+                {"resultId": "11873", "stagingDir": str(staging), "_test_real_download": True},
+                req_id=100 + i,
+            )
+            futures.append(fut)
+
+        progress: list[dict[str, Any]] = []
+        await read_progress_until(host, progress, lambda: all(f.done() for f in futures))
+        for fut in futures:
+            resp = await fut
+            assert "result" in resp, f"Download failed with: {resp}"
+
+        assert sign_ins() == before
+        await host.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_cancel_one_of_two_downloads_cancels_only_that_one(
     monkeypatch: pytest.MonkeyPatch,
     fake_usdb: FakeUsdbHttpServer,
