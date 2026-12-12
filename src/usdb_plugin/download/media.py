@@ -10,9 +10,9 @@ from typing import Any, Callable
 
 from usdb_plugin.download.ytdlp import (
     YtDlpError,
+    YtDlpManager,
     cookie_args,
     needs_sign_in,
-    YtDlpManager,
     outdated_error_line,
 )
 from usdb_plugin.usdb.client import UsdbClient
@@ -197,7 +197,7 @@ def _extract_error_message(stderr: str, stdout: str) -> str:
 
 def sign_in_message(cookies_browser: str | None) -> str:
     """What the user sees when YouTube asks for a sign-in: a sentence, not yt-dlp's wall of text."""
-    if cookie_args(cookies_browser):
+    if cookies_browser and cookie_args(cookies_browser):
         return (
             f"YouTube still wants a sign-in. Open {cookies_browser.strip().title()}, "
             "sign in to YouTube there, then retry."
