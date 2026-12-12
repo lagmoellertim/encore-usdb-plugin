@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -11,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.package import package, validate_icon
+from scripts.package import check_versions, package, validate_icon
 from tests.fake_host import FakeHost
 
 SEMVER_REGEX = re.compile(
@@ -22,6 +24,14 @@ SEMVER_REGEX = re.compile(
 )
 
 PLUGIN_ID_REGEX = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def zip_name() -> str:
+    """dist/<id>-<version>.zip, as plugin.toml gives them."""
+    plugin = tomllib.loads((REPO_ROOT / "plugin.toml").read_text(encoding="utf-8"))["plugin"]
+    return f"{plugin['id']}-{plugin['version']}.zip"
 
 
 def test_validate_icon(tmp_path: Path) -> None:
@@ -46,7 +56,7 @@ def test_package_creates_valid_zip(tmp_path: Path) -> None:
     zip_path = package(root_dir=repo_root, out_dir=tmp_path)
 
     assert zip_path.is_file()
-    assert zip_path.name == "usdb-0.1.0.zip"
+    assert zip_path.name == zip_name()
 
     with zipfile.ZipFile(zip_path, "r") as zf:
         namelist = zf.namelist()
@@ -58,6 +68,7 @@ def test_package_creates_valid_zip(tmp_path: Path) -> None:
         assert "uv.lock" in namelist
         assert ".python-version" in namelist
         assert "README.md" in namelist
+        assert "LICENSE" in namelist
 
         # Source files
         assert "src/usdb_plugin/__init__.py" in namelist
@@ -124,7 +135,35 @@ def test_cli_package(tmp_path: Path) -> None:
         text=True,
     )
     assert res.returncode == 0, res.stderr
-    assert (out_dir / "usdb-0.1.0.zip").is_file()
+    assert (out_dir / zip_name()).is_file()
+
+
+def test_package_is_reproducible_and_writes_its_checksum(tmp_path: Path) -> None:
+    """The same sources give the same zip byte for byte, and the .sha256 file names its hash."""
+    first = package(root_dir=REPO_ROOT, out_dir=tmp_path / "a")
+    second = package(root_dir=REPO_ROOT, out_dir=tmp_path / "b")
+    assert first.read_bytes() == second.read_bytes()
+
+    sha_line = (tmp_path / "a" / f"{first.name}.sha256").read_text(encoding="utf-8")
+    assert sha_line == f"{hashlib.sha256(first.read_bytes()).hexdigest()}  {first.name}\n"
+
+
+def test_versions_must_agree_and_match_the_release_tag(tmp_path: Path) -> None:
+    """plugin.toml, pyproject.toml and uv.lock carry one version; the tag must name it too."""
+    version = check_versions(REPO_ROOT)
+    assert check_versions(REPO_ROOT, expected=version) == version
+    with pytest.raises(ValueError, match="Expected version"):
+        check_versions(REPO_ROOT, expected=version + "-not-this")
+
+    for name in ("plugin.toml", "pyproject.toml", "uv.lock"):
+        shutil.copy(REPO_ROOT / name, tmp_path / name)
+    manifest = tmp_path / "plugin.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(f'version = "{version}"', 'version = "9.9.9"'),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Versions disagree"):
+        check_versions(tmp_path)
 
 
 @pytest.mark.asyncio

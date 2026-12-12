@@ -7,6 +7,8 @@ name = "encore-usdb-plugin"
 version = "0.1.0"
 description = "The UltraStar community song database plugin for Encore"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "jsonrpcserver>=5.0.0",
