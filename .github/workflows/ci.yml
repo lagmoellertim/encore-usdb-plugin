@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The plugin runs wherever Encore does.
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      # uv-managed Python only, as plugin.toml asks: its SQLite has FTS5 with the trigram tokenizer.
+      - name: Install
+        run: uv sync --frozen --python-preference only-managed
+      - name: Lint
+        run: uv run --frozen ruff check
+      - name: Types
+        run: uv run --frozen pyright
+      - name: Test
+        run: uv run --frozen pytest -q

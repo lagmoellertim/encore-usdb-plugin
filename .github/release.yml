@@ -1,0 +1,20 @@
+# Categories of the release notes GitHub generates, which release-please uses for CHANGELOG.md and
+# the release text ("changelog-type": "github" in release-please-config.json).
+# The PR title check (pr-title.yml) sets one changelog label from the title's type. PRs of the
+# other types (refactor, docs, test, build, ci, chore, style) get none and are left out.
+changelog:
+  exclude:
+    labels:
+      - 'autorelease: pending'
+      - 'autorelease: tagged'
+  categories:
+    - title: ⚠️ Breaking changes
+      labels: ['changelog: breaking']
+    - title: 🚀 Features
+      labels: ['changelog: feature']
+    - title: 🐛 Bug fixes
+      labels: ['changelog: fix']
+    - title: ⚡ Performance
+      labels: ['changelog: performance']
+    - title: ↩️ Reverts
+      labels: ['changelog: revert']

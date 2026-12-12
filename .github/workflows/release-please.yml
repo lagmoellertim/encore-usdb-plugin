@@ -1,0 +1,77 @@
+name: Release Please
+
+# On every push to main, release-please keeps one release PR up to date: the next version (from the
+# conventional commit titles since the last release), its notes in CHANGELOG.md (GitHub's generated
+# notes, by category: .github/release.yml), and the version in pyproject.toml and plugin.toml
+# (release-please-config.json). Merging that PR creates the release as a draft with its tag; this
+# workflow then builds the plugin zip into it. Publish the draft by hand after trying the zip in Encore.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+      pr: ${{ steps.rp.outputs.pr }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # release-please bumps the version in pyproject.toml but not uv.lock, which lists the plugin's own
+  # version too; this brings the lock in step in the release PR.
+  uv-lock:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.pr }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+      - uses: astral-sh/setup-uv@v10
+      - name: Update the plugin's version in uv.lock
+        run: |
+          uv lock
+          if git diff --quiet -- uv.lock; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: update uv.lock for the release' -- uv.lock
+          git push
+
+  # release-please created the draft, its tag and its notes (GitHub's generated notes, the same as in
+  # CHANGELOG.md, edits in the release PR included). Build the zip from the tag, add it and its
+  # checksum, name the draft like the plugin, and drop the "## x.y.z (date)" heading.
+  package:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: astral-sh/setup-uv@v10
+      # Fails if plugin.toml, pyproject.toml, uv.lock and the tag disagree.
+      - name: Package
+        run: uv run --no-project python scripts/package.py --expect-version "$VERSION"
+      - name: Add the zip to the release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$RELEASE_TAG" "dist/usdb-$VERSION.zip" "dist/usdb-$VERSION.zip.sha256" --clobber
+          gh release view "$RELEASE_TAG" --json body -q .body > notes.md
+          awk -v v="$VERSION" 'NR == 1 && index($0, "## " v " ") == 1 {skip = 1; next} skip && /^$/ {skip = 0; next} {skip = 0; print}' notes.md > clean.md
+          gh release edit "$RELEASE_TAG" --title "USDB plugin $VERSION" --notes-file clean.md

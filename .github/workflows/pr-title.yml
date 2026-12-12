@@ -1,0 +1,63 @@
+name: PR title
+
+# Pull requests are squash-merged with their title as the commit title, and release-please reads
+# those titles for the next version and the changelog, so the title has to be a conventional
+# commit: `fix: …`, `feat(download): …`, `feat!: …`. Editing the title on GitHub reruns the check.
+# It also sets the PR's changelog label from the type, which sorts it into the release notes
+# (.github/release.yml). pull_request_target, so it also runs on release-please's own PRs and on
+# PRs from forks; it checks out no code, and the title only reaches the shell as an env variable.
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  conventional:
+    name: Conventional title
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # The types release-please-config.json knows.
+          types: |
+            feat
+            fix
+            perf
+            revert
+            refactor
+            docs
+            test
+            build
+            ci
+            chore
+            style
+      - name: Set the changelog label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          type=$(printf '%s' "$TITLE" | sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p')
+          want=()
+          case "$type" in
+            feat) want+=('changelog: feature') ;;
+            fix) want+=('changelog: fix') ;;
+            perf) want+=('changelog: performance') ;;
+            revert) want+=('changelog: revert') ;;
+          esac
+          if printf '%s' "$TITLE" | grep -qE '^[a-z]+(\([^)]*\))?!: '; then
+            want+=('changelog: breaking')
+          fi
+          # Keep only the labels the current title asks for (the title may have been edited).
+          for label in 'changelog: breaking' 'changelog: feature' 'changelog: fix' 'changelog: performance' 'changelog: revert'; do
+            if printf '%s\n' "${want[@]}" | grep -qxF "$label"; then
+              gh pr edit "$PR" --add-label "$label"
+            else
+              gh pr edit "$PR" --remove-label "$label" 2>/dev/null || true
+            fi
+          done
