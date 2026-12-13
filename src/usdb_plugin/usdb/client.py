@@ -110,8 +110,19 @@ class UsdbClient:
             data=data,
             _skip_auth_check=True,
         )
-        if is_login_refused(response.text):
+        response.raise_for_status()
+        if is_login_refused(response.text) or is_not_logged_in(response.text):
             return False
+
+        # A successful POST can redirect to a page without the account menu.
+        # Check the profile before accepting credentials or replacing a cached account.
+        if "link=logout" not in response.text:
+            profile = await self.get("/index.php?link=profil", _skip_auth_check=True)
+            profile.raise_for_status()
+            if is_not_logged_in(profile.text) or is_login_refused(profile.text):
+                return False
+            if "link=logout" not in profile.text:
+                raise httpx.RequestError("USDB did not confirm sign-in", request=profile.request)
 
         self.username = username
         self.password = password
@@ -130,6 +141,11 @@ class UsdbClient:
         generation = self._session_generation
         await self.rate_limiter.wait()
         response = await self._client.request(method, url, **kwargs)
+
+        # USDB sometimes returns a database error with HTTP 200. In particular,
+        # the catalog must not interpret this as the last page of a full sync.
+        if response.text.lstrip("\ufeff \r\n\t").casefold().startswith("fehler - keine verbindung"):
+            raise httpx.RequestError("USDB is temporarily unavailable", request=response.request)
 
         if not _skip_auth_check and is_not_logged_in(response.text):
             if self.username and self.password:

@@ -190,7 +190,7 @@ class FakeUsdbServer:
                     self.wfile.write(refused.encode("utf-8"))
                 else:
                     welcome_html = (
-                        f"<html><body><a href='?link=profil'>Welcome {user}</a></body></html>"
+                        f"<html><body>Welcome {user}<a href='?link=logout'>Logout</a></body></html>"
                     )
                     self.wfile.write(welcome_html.encode("utf-8"))
 

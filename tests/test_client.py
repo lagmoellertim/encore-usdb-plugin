@@ -101,6 +101,34 @@ class FakeUsdbTransport(httpx.AsyncBaseTransport):
         )
 
 
+@pytest.mark.parametrize("status,body", [
+    (200, "\ufeff Fehler - Keine Verbindung möglich\n"),
+    (503, "Service unavailable"),
+    (200, "<html>Maintenance</html>"),
+])
+async def test_outage_does_not_confirm_login(status: int, body: str) -> None:
+    transport = httpx.MockTransport(lambda _: httpx.Response(status, text=body))
+    async with UsdbClient(transport=transport, rate_limiter=UsdbRateLimiter(0)) as client:
+        with pytest.raises(httpx.HTTPError):
+            await client.login("example", "fixture")
+        assert client.username is None
+
+
+@pytest.mark.parametrize("refused", [True, False])
+async def test_ambiguous_login_checks_profile(refused: bool) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, text="")
+        assert request.url.params["link"] == "profil"
+        body = "You are not logged in" if refused else '<a href="?link=logout">Logout</a>'
+        return httpx.Response(200, text=body)
+
+    async with UsdbClient(
+        transport=httpx.MockTransport(respond), rate_limiter=UsdbRateLimiter(0)
+    ) as client:
+        assert await client.login("example", "fixture") is not refused
+
+
 def test_generate_credentials_format():
     user = generate_username()
     assert user.startswith("user-")
@@ -267,7 +295,7 @@ class OneSessionPerAccountTransport(httpx.AsyncBaseTransport):
             self.current_token += 1
             return httpx.Response(
                 200,
-                text="<span class='gen'>Welcome</span>",
+                text="<a href='?link=logout'>Logout</a>",
                 headers={"Set-Cookie": f"PHPSESSID=s{self.current_token}; path=/"},
             )
         if request.headers.get("cookie", "") != f"PHPSESSID=s{self.current_token}":
