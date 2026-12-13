@@ -104,7 +104,16 @@ def parse_list_page(
         sample_match = re.search(
             r"""<source\s+[^>]*src=["']([^"']+)["']""", tds[0], re.IGNORECASE
         )
-        sample_url = sample_match.group(1).strip() if sample_match else None
+        sample_url = None
+        if sample_match:
+            src = html.unescape(sample_match.group(1)).strip()
+            if src:
+                try:
+                    url = urllib.parse.urljoin(base_url, src)
+                    if urllib.parse.urlsplit(url).scheme in ("http", "https"):
+                        sample_url = url
+                except ValueError:
+                    pass  # A malformed preview must not interrupt catalog sync.
 
         # Cell 1: cover image
         cover_match = re.search(
@@ -146,7 +155,7 @@ def parse_list_page(
         creator_raw = html.unescape(tag_strip_pattern.sub("", tds[9])).strip()
         creator = creator_raw if creator_raw and creator_raw != "-" else None
 
-        # Cell 10: rating from star images
+        # Cell 10: either a localized number or star images.
         imgs = re.findall(r"""<img\s+[^>]*src=["']?([^"'>\s]+)""", tds[10], re.IGNORECASE)
         stars = 0.0
         for img in imgs:
@@ -155,6 +164,9 @@ def parse_list_page(
                 stars += 0.5
             elif img_lower.endswith("star.png"):
                 stars += 1.0
+        numeric = tag_strip_pattern.sub("", tds[10]).strip().replace(",", ".")
+        if re.fullmatch(r"[0-5](?:\.[0-9]+)?", numeric) and float(numeric) <= 5:
+            stars = float(numeric)
         rating = round(stars / 5.0, 4)
 
         # Cell 11: views

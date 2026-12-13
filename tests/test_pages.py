@@ -16,6 +16,19 @@ from usdb_plugin.usdb.pages import (
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
+@pytest.mark.parametrize("rating,expected", [("4,5", 0.9), ("3.5", 0.7), ("6", 0.0)])
+def test_relative_preview_and_numeric_rating(rating: str, expected: float) -> None:
+    row = (
+        '<tr class="list_tr1" data-songid="1">'
+        '<td><source src="/data/sample/1.mp3?a=1&amp;b=2"></td>'
+        '<td></td><td>Artist</td><td>Title</td>' + '<td></td>' * 6
+        + f'<td><b>{rating}</b></td><td>42</td></tr>'
+    )
+    song, = parse_list_page(row, base_url="https://catalog.example")
+    assert song.sample_url == "https://catalog.example/data/sample/1.mp3?a=1&b=2"
+    assert song.rating == expected
+
+
 def test_parse_list_page_returns_100_songs_with_every_column():
     html_text = (FIXTURES_DIR / "list_page1.html").read_text("utf-8")
     songs = parse_list_page(html_text)

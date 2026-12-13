@@ -7,6 +7,7 @@ import logging
 import httpx
 import pytest
 
+from usdb_plugin.download.media import resolve_audio_link, resolve_video_link
 from usdb_plugin.download.notes import fetch_notes
 from usdb_plugin.usdb.client import UsdbClient, UsdbRateLimiter
 
@@ -37,3 +38,25 @@ async def test_page_without_notes_logs_its_text(caplog: pytest.LogCaptureFixture
     assert "not shown" not in message
     assert "color" not in message
     assert "hidden" not in message
+
+
+@pytest.mark.parametrize("value", [
+    "2wkekZpikbY",
+    "https://youtu.be/2wkekZpikbY?t=15",
+    "https://www.youtube.com/watch?list=abc&v=2wkekZpikbY",
+    "https://www.youtube-nocookie.com/embed/2wkekZpikbY",
+    "https://music.youtube.com/watch?v=2wkekZpikbY",
+    "https://youtube.com/shorts/2wkekZpikbY",
+])
+async def test_direct_video_supplies_audio_and_video(value: str) -> None:
+    def notes(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        return httpx.Response(200, text=f"<textarea>#VIDEO:{value}\nE</textarea>")
+
+    async with UsdbClient(
+        transport=httpx.MockTransport(notes), rate_limiter=UsdbRateLimiter(0)
+    ) as client:
+        _, tags = await fetch_notes(client, "3")
+        expected = "https://www.youtube.com/watch?v=2wkekZpikbY"
+        assert await resolve_audio_link(client, "3", tags) == expected
+        assert await resolve_video_link(client, "3", tags) == expected
