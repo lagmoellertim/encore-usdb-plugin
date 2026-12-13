@@ -3,7 +3,7 @@ api = 1
 [plugin]
 id = "usdb"
 name = "USDB"
-version = "0.1.0"
+version = "0.2.0"
 description = "The UltraStar community song database"
 homepage = "https://usdb.animux.de"
 icon = "icon.png"
