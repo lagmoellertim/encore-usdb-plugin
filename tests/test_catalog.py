@@ -231,6 +231,15 @@ async def test_full_pass_removes_missing_song_interrupted_removes_nothing(
     # Verify no songs were removed during the interrupted pass
     assert get_song_count(conn) == 350
 
+    # A connection failure can also arrive as a successful HTTP response.
+    outage = httpx.MockTransport(
+        lambda _: httpx.Response(200, text="Fehler - Keine Verbindung möglich")
+    )
+    async with UsdbClient(transport=outage, rate_limiter=UsdbRateLimiter(0)) as unavailable:
+        with pytest.raises(httpx.HTTPError, match="unavailable"):
+            await sync_full_pass(unavailable, conn)
+    assert get_song_count(conn) == 350
+
     # Part 2: Missing song is gone from search after a completed full pass
     # Remove song "42" from the mock server
     songs_minus_42 = [s for s in all_songs if s.id != "42"]

@@ -11,6 +11,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+import httpx
 from jsonrpcserver import Error, Result, Success
 
 from usdb_plugin.catalog.db import (
@@ -314,7 +315,12 @@ class App:
 
             if new_user and new_pass:
                 logger.info("options/apply: attempting sign-in for '%s'", new_user)
-                login_ok = await self.client.login(new_user, new_pass)
+                try:
+                    login_ok = await self.client.login(new_user, new_pass)
+                except httpx.HTTPError:
+                    message = "USDB didn't answer"
+                    set_readiness({"ready": False, "message": message, "action": "retry"})
+                    return Error(1, message)
                 if not login_ok:
                     set_readiness({
                         "ready": False,

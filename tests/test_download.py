@@ -120,7 +120,7 @@ class FakeUsdbHttpServer:
                 self.end_headers()
                 if outer.login_valid:
                     self.wfile.write(
-                        b"<html><body><span class='gen'>Welcome user-test</span></body></html>"
+                        b"<html><body><a href='?link=logout'>Logout</a></body></html>"
                     )
                 else:
                     self.wfile.write(b"Login or Password invalid, please try again.")
