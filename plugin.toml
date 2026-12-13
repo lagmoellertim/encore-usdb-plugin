@@ -44,3 +44,5 @@ choices = [{ value = "none", label = "None" }, { value = "chrome", label = "Chro
 
 [source]
 sorts = ["newest", "views", "rating"]
+decade_filter = true
+metadata_filters = true

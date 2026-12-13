@@ -57,6 +57,9 @@ type RequestId = int | str
 
 class SearchParams(TypedDict):
     cursor: NotRequired[str]
+    decade: NotRequired[int]
+    genre: NotRequired[str]
+    language: NotRequired[str]
     limit: int
     query: NotRequired[str]
     sort: NotRequired[str]
@@ -92,6 +95,7 @@ class CancelParams(TypedDict):
 
 class DownloadProgressParams(TypedDict):
     fraction: NotRequired[float]
+    overall: NotRequired[float]
     requestId: RequestId
     step: DownloadStep
 

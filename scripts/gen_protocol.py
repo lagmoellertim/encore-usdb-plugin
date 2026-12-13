@@ -6,7 +6,7 @@ Usage:
       Regenerates src/usdb_plugin/protocol.py from protocol/encore-plugin-protocol.openrpc.json.
 
   uv run scripts/gen_protocol.py --encore-ref [REF]
-      Copies the OpenRPC document from ../encore at the given git ref (default: run/bd-p3.12)
+      Copies the OpenRPC document from ../encore at the given git ref (default: main)
       into protocol/encore-plugin-protocol.openrpc.json with x-encore-commit recorded,
       then regenerates src/usdb_plugin/protocol.py.
 """
@@ -48,7 +48,7 @@ def fetch_from_encore(encore_dir: Path, ref: str) -> tuple[dict[str, Any], str]:
     ).strip()
 
     raw = subprocess.check_output(
-        ["git", "-C", str(encore_dir), "show", f"{ref}:sdk/plugin-protocol.openrpc.json"],
+        ["git", "-C", str(encore_dir), "show", f"{ref}:protocol/plugin-protocol.openrpc.json"],
         text=True,
     )
 
@@ -98,9 +98,9 @@ def main() -> int:
     parser.add_argument(
         "--encore-ref",
         nargs="?",
-        const="run/bd-p3.12",
+        const="main",
         default=None,
-        help="Git ref in ../encore to copy the OpenRPC document from (default: run/bd-p3.12)",
+        help="Git ref in ../encore to copy the OpenRPC document from (default: main)",
     )
     parser.add_argument(
         "--check",

@@ -187,6 +187,44 @@ def _catalog(tmp_path: Path, songs: list[dict[str, Any]]):
     return conn
 
 
+@pytest.mark.parametrize("query", [None, "Queen", "Queeen"])
+async def test_filters_before_paging_and_fuzzy_fallback(tmp_path: Path, query: str | None) -> None:
+    def song(i: int, year: int | None, language: str, genre: str, artist: str = "Queen"):
+        return {
+            **_song(i, artist, "Song", views=100 - i),
+            "year": year,
+            "language": language,
+            "genre": genre,
+        }
+
+    conn = _catalog(tmp_path, [
+        song(1, 1979, "English", "Rock", "Queeen"),
+        song(2, 1990, "English", "Rock"),
+        song(3, 1982, "German", "Rock"),
+        song(4, 1981, "English", "Hard Rock"),
+        song(5, None, "English", "Rock"),
+        song(6, 1980, "German / English", "Pop, Rock"),
+        song(7, 1989, "en", "Rock"),
+    ])
+    try:
+        async def page(cursor: str | None = None):
+            return await handle_search(
+                query=query, sort="views", decade=1980, language="en", genre="Rock",
+                limit=1, cursor=cursor, db=conn,
+            )
+
+        first = await page()
+        assert first.get("total") == 2
+        assert [r["id"] for r in first["results"]] == ["6"]
+        assert first.get("nextCursor") == "1"
+        second = await page(first.get("nextCursor"))
+        assert [r["id"] for r in second["results"]] == ["7"]
+        assert "nextCursor" not in second
+        assert (await handle_search(db=conn)).get("total") == 7
+    finally:
+        conn.close()
+
+
 _LET_HER_GO_CATALOG = [
     _song(1, "Skillet", "Hero", views=900_000),
     _song(2, "Skillet", "Hero [DUET]", views=800_000),
