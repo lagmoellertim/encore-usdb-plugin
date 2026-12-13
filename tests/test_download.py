@@ -129,6 +129,9 @@ class FakeUsdbHttpServer:
                 outer.record(self)
 
                 # USDB cover (/data/cover/<id>.jpg) and fanart.tv (/fanart/<id>)
+                if self.path == "/fanart/missing.jpg":
+                    self.send_error(404)
+                    return
                 if self.path.startswith(("/data/cover/", "/fanart/")):
                     time.sleep(outer.image_delay)
                     self.send_response(outer.image_status)
@@ -435,17 +438,19 @@ async def test_download_co_edits_rotate_crop_resize(
 
 
 @pytest.mark.asyncio
-async def test_download_without_co_uses_usdb_cover_paced_by_rate_limit(
+@pytest.mark.parametrize("custom", ["", ",co=missing.jpg,co-resize=60"])
+async def test_download_uses_usdb_cover_paced_by_rate_limit(
     monkeypatch: pytest.MonkeyPatch,
     fake_usdb: FakeUsdbHttpServer,
+    custom: str,
 ) -> None:
-    """Acceptance criterion: Without co or bg, the folder has cover.jpg from USDB's cover
+    """Without a usable custom cover, the folder has cover.jpg from USDB's cover
     and #COVER, no background; USDB's cover request comes at least 1 s after the previous one.
     """
     monkeypatch.setenv("USDB_BASE_URL", f"http://127.0.0.1:{fake_usdb.port}")
     fake_usdb.image_body = make_jpeg(800, 600)
     fixture_text = fake_usdb.gettxt_fixture()
-    fake_usdb.gettxt_response = fixture_text.replace(FAKE_VIDEO_LINE, PLAIN_VIDEO_LINE)
+    fake_usdb.gettxt_response = fixture_text.replace(FAKE_VIDEO_LINE, PLAIN_VIDEO_LINE + custom)
 
     async with FakeHost() as host:
         fake_ffmpeg = setup_fake_ytdlp(host.data_dir)
@@ -477,6 +482,8 @@ async def test_download_without_co_uses_usdb_cover_paced_by_rate_limit(
             assert cover.size == (800, 600)
 
         # The USDB cover went through the UsdbClient, so its one-request-a-second limit applied
+        if custom:
+            assert any(r.path == "/fanart/missing.jpg" for r in fake_usdb.request_log)
         log = fake_usdb.request_log
         cover_index = next(i for i, r in enumerate(log) if r.path.startswith("/data/cover/"))
         assert log[cover_index].user_agent == USDB_USER_AGENT
