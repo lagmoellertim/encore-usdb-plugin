@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2 (2026-12-13)
+
+<!-- Release notes generated using configuration in .github/release.yml at main -->
+
+
+
+**Full Changelog**: https://github.com/lagmoellertim/encore-usdb-plugin/compare/v0.2.1...v0.2.2
+
 ## 0.2.1 (2026-12-13)
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->
