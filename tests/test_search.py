@@ -196,6 +196,42 @@ _LET_HER_GO_CATALOG = [
 ]
 
 
+@pytest.mark.parametrize("sort", [None, "views"])
+async def test_artist_priority_before_page_cut(tmp_path: Path, sort: str | None) -> None:
+    conn = _catalog(tmp_path, [
+        _song(1, "ABBA", "Dancing Queen", views=900),
+        _song(2, "Queen", "Somebody to Love", views=30),
+        _song(3, "Queen", "Bohemian Rhapsody", views=40),
+        _song(4, "Other", "Queen", views=800),
+        _song(5, "Queens of the Stone Age", "Go With the Flow", views=100),
+    ])
+    try:
+        ids = []
+        cursor = None
+        for _ in range(5):
+            page = await handle_search(query="queen", sort=sort, limit=1, cursor=cursor, db=conn)
+            ids.append(page["results"][0]["id"])
+            cursor = page.get("nextCursor")
+        assert ids == ["3", "2", "4", "5", "1"]
+        assert cursor is None
+    finally:
+        conn.close()
+
+
+async def test_artist_dash_title_respects_fields(tmp_path: Path) -> None:
+    conn = _catalog(tmp_path, [
+        _song(1, "Halo", "Beyoncé", views=1_000),
+        _song(2, "Beyoncé", "Halo (Live)", views=10),
+        _song(3, "Other", "Beyoncé Halo", views=900),
+    ])
+    try:
+        page = await handle_search(query="beyonce - halo", db=conn)
+        assert [r["id"] for r in page["results"]] == ["2"]
+        assert (await handle_search(query="Halo - Other", db=conn)).get("total") == 0
+    finally:
+        conn.close()
+
+
 @pytest.mark.asyncio
 async def test_let_her_go_ranks_the_song_first(tmp_path: Path) -> None:
     """Acceptance: "let her go" puts Passenger's "Let Her Go" first, whatever the views."""
