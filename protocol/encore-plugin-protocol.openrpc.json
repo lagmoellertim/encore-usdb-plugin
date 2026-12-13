@@ -1,5 +1,5 @@
 {
-  "x-encore-commit": "0df421f24147889eb13f6f6d8f0cb69865c735ac",
+  "x-encore-commit": "d79f2207638a85f0e627944aca325ecd04cf6dae",
   "components": {
     "schemas": {
       "AppInfo": {
@@ -50,6 +50,11 @@
         "description": "Parameters for `download/progress` notification (plugin -> host).",
         "properties": {
           "fraction": {
+            "format": "double",
+            "type": "number"
+          },
+          "overall": {
+            "description": "The plugin's whole part of the download so far, 0 to 1. Never goes down.",
             "format": "double",
             "type": "number"
           },
@@ -245,6 +250,20 @@
           "cursor": {
             "type": "string"
           },
+          "decade": {
+            "description": "First year of a decade, e.g. 2020 for 2020–2029. Sources declaring `source.decade_filter` apply this before sorting and pagination.",
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "genre": {
+            "description": "Genre requested before pagination when `source.metadata_filters` is enabled.",
+            "type": "string"
+          },
+          "language": {
+            "description": "Language requested before pagination when `source.metadata_filters` is enabled.",
+            "type": "string"
+          },
           "limit": {
             "format": "uint32",
             "minimum": 0.0,
@@ -364,7 +383,7 @@
     }
   },
   "info": {
-    "description": "JSON-RPC 2.0 protocol for Encore plugins and song sources (Encore doc-33).",
+    "description": "JSON-RPC 2.0 protocol for Encore plugins and song sources.",
     "title": "Encore Plugin Protocol",
     "version": "1"
   },

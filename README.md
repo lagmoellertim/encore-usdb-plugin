@@ -26,6 +26,7 @@ arrive in your library.
   on start and every 6 hours, with a full sync every 3 days
 - **Fast fuzzy search**: artist and title search with SQLite's FTS5 trigram tokenizer, sorted by newest, views or
   rating
+- **Discover filters**: narrow the whole catalog by decade, language and genre before paging through results
 - **Ready song folders**: every download has
   - the UltraStar `.txt` with its `#AUDIO` / `#MP3`, `#VIDEO`, `#COVER` and `#BACKGROUND` headers pointing at the
     files next to it

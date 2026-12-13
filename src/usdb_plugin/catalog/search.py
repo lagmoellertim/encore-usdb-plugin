@@ -6,6 +6,7 @@ import asyncio
 import re
 import sqlite3
 from collections.abc import Callable
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -262,14 +263,54 @@ class _Hit(NamedTuple):
 _HIT_COLUMNS = "s.id, s.artist_fold, s.title_fold, s.views, s.rating"
 
 
-def _hits(conn: sqlite3.Connection, sql: str, params: list[str] | tuple[str, ...]) -> list[_Hit]:
+@lru_cache(maxsize=512)
+def _has_language(raw: str | None, code: str) -> bool:
+    return code in (map_language_to_bcp47(raw) or ())
+
+
+def _has_genre(raw: str | None, genre: str) -> bool:
+    return raw is not None and any(tag.strip() == genre for tag in raw.split(","))
+
+
+class _Filters(NamedTuple):
+    clause: str
+    params: list[str | int]
+
+
+def _filters(
+    conn: sqlite3.Connection, decade: int | None, language: str | None, genre: str | None
+) -> _Filters:
+    """Use the same tags Encore sees, including multilingual and multi-genre songs."""
+    clauses: list[str] = []
+    params: list[str | int] = []
+    if decade is not None:
+        clauses.append("s.year BETWEEN ? AND ?")
+        params.extend((decade, decade + 9))
+    if language:
+        conn.create_function("has_language", 2, _has_language, deterministic=True)
+        clauses.append("has_language(s.language, ?)")
+        params.append(language)
+    if genre:
+        conn.create_function("has_genre", 2, _has_genre, deterministic=True)
+        clauses.append("has_genre(s.genre, ?)")
+        params.append(genre)
+    return _Filters(" AND ".join(clauses), params)
+
+
+def _hits(
+    conn: sqlite3.Connection, sql: str, params: list[str], filters: _Filters
+) -> list[_Hit]:
+    if filters.clause:
+        sql += " AND " + filters.clause
     return [
         _Hit(int(r[0]), r[1], r[2], int(r[3] or 0), float(r[4] or 0.0))
-        for r in conn.execute(sql, params).fetchall()
+        for r in conn.execute(sql, [*params, *filters.params]).fetchall()
     ]
 
 
-def _strict_candidates(conn: sqlite3.Connection, words: list[str]) -> list[_Hit]:
+def _strict_candidates(
+    conn: sqlite3.Connection, words: list[str], filters: _Filters
+) -> list[_Hit]:
     """Songs whose artist or title contains every folded query word as a substring.
 
     FTS5's trigram index handles words of 3 or more characters; shorter words
@@ -285,10 +326,14 @@ def _strict_candidates(conn: sqlite3.Connection, words: list[str]) -> list[_Hit]
         if len(w) < 3:
             clauses.append("instr(s.artist_fold || ' ' || s.title_fold, ?) > 0")
             params.append(w)
-    return _hits(conn, f"SELECT {_HIT_COLUMNS} FROM songs s WHERE {' AND '.join(clauses)}", params)
+    return _hits(
+        conn, f"SELECT {_HIT_COLUMNS} FROM songs s WHERE {' AND '.join(clauses)}", params, filters
+    )
 
 
-def _ranked_matches(conn: sqlite3.Connection, query: str, sort: str | None) -> list[int]:
+def _ranked_matches(
+    conn: sqlite3.Connection, query: str, sort: str | None, filters: _Filters
+) -> list[int]:
     """The ids of every song matching the text query, in the order they should be listed."""
     words = fold_words(query)
     if not words:
@@ -297,7 +342,7 @@ def _ranked_matches(conn: sqlite3.Connection, query: str, sort: str | None) -> l
 
     matched: list[tuple[int, _Hit]] = []
     leftovers: list[_Hit] = []
-    for hit in _strict_candidates(conn, words):
+    for hit in _strict_candidates(conn, words, filters):
         tier = _match_tier(hit.artist_fold, hit.title_fold, words, query_text)
         if tier is None:
             leftovers.append(hit)
@@ -314,7 +359,8 @@ def _ranked_matches(conn: sqlite3.Connection, query: str, sort: str | None) -> l
             conn,
             f"SELECT {_HIT_COLUMNS} FROM songs s WHERE s.id IN "
             "(SELECT rowid FROM songs_fts WHERE songs_fts MATCH ?)",
-            (or_query,),
+            [or_query],
+            filters,
         )
         for hit in [*leftovers, *pool]:
             if hit.id in matched_ids or hit.id in fuzzy:
@@ -348,6 +394,9 @@ async def handle_search(
     sort: str | None = None,
     cursor: str | None = None,
     limit: int = 30,
+    decade: int | None = None,
+    language: str | None = None,
+    genre: str | None = None,
     **kwargs: Any,
 ) -> SearchResult:
     """Handle search request with FTS5 trigram fuzzy matching, ranking, and paging."""
@@ -383,20 +432,22 @@ async def handle_search(
         else:
             order_clause = ""
 
+        filters = _filters(conn, decade, language, genre)
         clean_query = query.strip() if query else ""
         if not clean_query:
             if not order_clause:
                 order_clause = "ORDER BY s.id DESC"
-            count_cur = conn.execute("SELECT COUNT(*) FROM songs s")
+            where = "WHERE " + filters.clause if filters.clause else ""
+            count_cur = conn.execute(f"SELECT COUNT(*) FROM songs s {where}", filters.params)
             total = int(count_cur.fetchone()[0])
 
             data_cur = conn.execute(
-                f"SELECT s.* FROM songs s {order_clause} LIMIT ? OFFSET ?",
-                (limit, offset),
+                f"SELECT s.* FROM songs s {where} {order_clause} LIMIT ? OFFSET ?",
+                (*filters.params, limit, offset),
             )
             rows = data_cur.fetchall()
         else:
-            all_ids = _ranked_matches(conn, clean_query, sort)
+            all_ids = _ranked_matches(conn, clean_query, sort, filters)
             total = len(all_ids)
             page_ids = all_ids[offset : offset + limit]
             by_id = {
