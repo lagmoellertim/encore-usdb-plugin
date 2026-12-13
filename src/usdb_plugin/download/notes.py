@@ -6,6 +6,7 @@ import html
 import logging
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from usdb_plugin.download import meta_tags
 from usdb_plugin.usdb.client import UsdbClient
@@ -14,6 +15,30 @@ from usdb_plugin.usdb.pages import parse_txt_page
 logger = logging.getLogger(__name__)
 
 _PAGE_TEXT_LIMIT = 600
+
+
+def _artwork_headers(txt: str) -> dict[str, str]:
+    """Only remote artwork from known image hosts, never local chart filenames."""
+    artwork: dict[str, str] = {}
+    for line in txt.splitlines():
+        key, _, value = line.strip().partition(":")
+        tag = {"#COVER": "co", "#BACKGROUND": "bg"}.get(key.upper())
+        if not tag:
+            continue
+        try:
+            url = urlsplit(value.strip())
+        except ValueError:
+            continue
+        host = url.netloc.lower()
+        if url.scheme == "https" and (
+            host in {
+                "usdb.animux.de", "assets.fanart.tv", "images.fanart.tv",
+                "i.ytimg.com", "i.scdn.co", "upload.wikimedia.org",
+            }
+            or re.fullmatch(r"is[0-9]+-ssl\.mzstatic\.com", host)
+        ):
+            artwork.setdefault(tag, url.geturl())
+    return artwork
 
 
 def _page_text(html_text: str) -> str:
@@ -87,6 +112,8 @@ async def fetch_notes(client: UsdbClient, song_id: str) -> tuple[str, dict[str, 
                 tags = _fallback_parse_meta_tags(raw_tags)
             break
 
+    for key, url in _artwork_headers(txt_content).items():
+        tags.setdefault(key, url)
     return txt_content, tags
 
 

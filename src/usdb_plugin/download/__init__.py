@@ -377,21 +377,25 @@ async def _run_download(
 
         # Step 5: Cover and background (not fatal: a failed image leaves its header out)
         on_progress("cover", "Cover")
-        async with httpx.AsyncClient(timeout=client.timeout) as fanart_client:
-            # A co from the txt comes from fanart.tv, else USDB's cover goes through the
-            # UsdbClient and its one-request-a-second limit.
-            cover_client: httpx.AsyncClient | UsdbClient = (
-                fanart_client if "co" in tags else client
-            )
-            cover_path = await fetch_cover(
-                cover_client,
-                tags,
-                resultId,
-                staging_path / "cover.jpg",
-                usdb_base_url=client.base_url,
-            )
+        async with httpx.AsyncClient(timeout=client.timeout) as artwork_client:
+            def image_client(key: str) -> httpx.AsyncClient | UsdbClient:
+                if str(tags.get(key, "")).startswith(client.base_url + "/"):
+                    return client
+                return artwork_client
+
+            cover_path = None
+            if "co" in tags:
+                cover_path = await fetch_cover(
+                    image_client("co"), tags, resultId, staging_path / "cover.jpg"
+                )
+            if cover_path is None:
+                # The catalog cover needs USDB's rate limit, not the custom
+                # image's crop or resize instructions.
+                cover_path = await fetch_cover(
+                    client, {}, resultId, staging_path / "cover.jpg", usdb_base_url=client.base_url
+                )
             bg_path = await fetch_background(
-                fanart_client,
+                image_client("bg"),
                 tags,
                 staging_path / "background.jpg",
             )
