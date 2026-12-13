@@ -18,6 +18,7 @@ from usdb_plugin.download.ytdlp import (
     is_outdated_ytdlp_error,
     outdated_error_line,
     parse_progress_fraction,
+    uv_executable,
 )
 
 
@@ -320,3 +321,24 @@ async def test_sign_in_failure_skips_update_and_says_what_to_do(tmp_path: Path) 
         assert expect in exc_info.value.message
         assert "\n" not in exc_info.value.message
     assert updates == 0
+
+
+def test_uv_executable_prefers_the_uv_that_started_the_plugin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """UV (set by `uv run`) wins over ENCORE_UV, which wins over a bare "uv" on PATH."""
+    started_by = tmp_path / "uv-run"
+    bundled = tmp_path / "uv-bundled"
+    started_by.write_text("")
+    bundled.write_text("")
+
+    monkeypatch.setenv("UV", str(started_by))
+    monkeypatch.setenv("ENCORE_UV", str(bundled))
+    assert uv_executable() == str(started_by)
+
+    monkeypatch.delenv("UV")
+    assert uv_executable() == str(bundled)
+
+    monkeypatch.setenv("UV", str(tmp_path / "missing"))
+    monkeypatch.delenv("ENCORE_UV")
+    assert uv_executable() == "uv"
