@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import logging
+import re
 from typing import Any
 
 from usdb_plugin.download import meta_tags
@@ -10,6 +12,19 @@ from usdb_plugin.usdb.client import UsdbClient
 from usdb_plugin.usdb.pages import parse_txt_page
 
 logger = logging.getLogger(__name__)
+
+_PAGE_TEXT_LIMIT = 600
+
+
+def _page_text(html_text: str) -> str:
+    """The visible text of a page, squeezed to one line and cut short, for the log."""
+    text = re.sub(r"<(script|style)\b.*?</\1>", " ", html_text, flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    text = " ".join(text.split())
+    if len(text) > _PAGE_TEXT_LIMIT:
+        text = text[:_PAGE_TEXT_LIMIT] + "…"
+    return text
 
 
 def _fallback_parse_meta_tags(tag_line: str) -> dict[str, Any]:
@@ -43,7 +58,17 @@ async def fetch_notes(client: UsdbClient, song_id: str) -> tuple[str, dict[str, 
         f"/index.php?link=gettxt&id={song_id}",
         data={"wd": "1"},
     )
-    txt_content = parse_txt_page(response.text)
+    try:
+        txt_content = parse_txt_page(response.text)
+    except ValueError:
+        logger.warning(
+            "USDB sent no notes for song %s (HTTP %s, %s); page text: %s",
+            song_id,
+            response.status_code,
+            response.url,
+            _page_text(response.text),
+        )
+        raise
 
     # Find the #VIDEO meta tag line
     tags: dict[str, Any] = {}
