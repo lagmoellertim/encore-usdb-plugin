@@ -209,11 +209,13 @@ def _resolve_connection(kwargs: dict[str, Any]) -> tuple[sqlite3.Connection | No
 
 
 # Ranking tiers, best first. Fuzzy (typo) matches come after every tier.
+_TIER_ARTIST_EQUALS = 0
 _TIER_TITLE_EQUALS = 1
-_TIER_TITLE_STARTS = 2
-_TIER_WHOLE_WORDS = 3
-_TIER_SUBSTRINGS = 4
-_TIER_FUZZY = 5
+_TIER_ARTIST_PREFIX = 2
+_TIER_TITLE_STARTS = 3
+_TIER_WHOLE_WORDS = 4
+_TIER_SUBSTRINGS = 5
+_TIER_FUZZY = 6
 
 
 def _trigrams_of(words: list[str]) -> set[str]:
@@ -222,19 +224,32 @@ def _trigrams_of(words: list[str]) -> set[str]:
 
 
 def _match_tier(
-    artist_fold: str, title_fold: str, words: list[str], query_text: str
+    artist_fold: str, title_fold: str, words: list[str], query_text: str | tuple[str, str]
 ) -> int | None:
-    """The best ranking tier (1-4) where every query word matches, or None.
+    """The best ranking tier where every query word matches, or None.
 
     The arguments are the folded artist and title, as stored in the catalog.
     """
-    title_text = " ".join(WORD_RE.findall(title_fold))
+    artist_words = WORD_RE.findall(artist_fold)
+    artist_text = " ".join(artist_words)
+    title_words = WORD_RE.findall(title_fold)
+    title_text = " ".join(title_words)
+    if isinstance(query_text, tuple):
+        artist, title = query_text
+        if artist not in artist_text or title not in title_text:
+            return None
+        # An exact artist wins, then an exact title within the same artist.
+        return (artist_text != artist) * 2 + (title_text != title)
+    if artist_text == query_text:
+        return _TIER_ARTIST_EQUALS
     if title_text == query_text:
         return _TIER_TITLE_EQUALS
+    if (" " + query_text) in (" " + artist_text):
+        return _TIER_ARTIST_PREFIX
     # The title starts with the query's words as whole words: "go" ranks "Go West", not "Golden".
     if title_text.startswith(query_text + " "):
         return _TIER_TITLE_STARTS
-    whole = set(WORD_RE.findall(title_fold)) | set(WORD_RE.findall(artist_fold))
+    whole = set(title_words) | set(artist_words)
     if all(w in whole for w in words):
         return _TIER_WHOLE_WORDS
     haystack = artist_fold + " " + title_fold
@@ -293,7 +308,12 @@ def _ranked_matches(conn: sqlite3.Connection, query: str, sort: str | None) -> l
     words = fold_words(query)
     if not words:
         return []
-    query_text = " ".join(words)
+    query_text: str | tuple[str, str] = " ".join(words)
+    artist, separator, title = query.partition(" - ")
+    if separator:
+        fields = (" ".join(fold_words(artist)), " ".join(fold_words(title)))
+        if all(fields):
+            query_text = fields
 
     matched: list[tuple[int, _Hit]] = []
     leftovers: list[_Hit] = []
@@ -304,11 +324,16 @@ def _ranked_matches(conn: sqlite3.Connection, query: str, sort: str | None) -> l
         else:
             matched.append((tier, hit))
 
-    # Typo matches: songs sharing at least one trigram with a word of 3+ characters.
+    # Encore asks for views before cutting pages. Keep artist matches
+    # ahead of popular title matches even on a one-song page.
+    if sort == "views" and matched:
+        return [hit.id for _, hit in sorted(matched, key=lambda p: (p[0], -p[1].views, -p[1].id))]
+
+    # A cross-field typo match would defeat an explicit "Artist - Title".
     fuzzy: dict[int, tuple[int, _Hit]] = {}
     matched_ids = {hit.id for _, hit in matched}
     trigrams = _trigrams_of(words)
-    if trigrams:
+    if trigrams and isinstance(query_text, str):
         or_query = " OR ".join(f'"{t}"' for t in sorted(trigrams))
         pool = _hits(
             conn,
