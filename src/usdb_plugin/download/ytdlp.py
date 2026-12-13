@@ -13,6 +13,19 @@ from typing import Any, Callable, Coroutine
 
 logger = logging.getLogger(__name__)
 
+
+def uv_executable() -> str:
+    """The uv to run: the one that started the plugin, else ENCORE_UV, else uv on PATH.
+
+    `uv run` puts its own path in UV. An app opened from Finder or the Start menu has no
+    uv on PATH, so a bare "uv" would only work where the user installed one themselves.
+    """
+    for var in ("UV", "ENCORE_UV"):
+        value = os.environ.get(var)
+        if value and Path(value).is_file():
+            return value
+    return "uv"
+
 # Outdated yt-dlp failure patterns. Only errors that mean an outdated extractor: a bare
 # " 403" is left out, it matches unrelated numbers in yt-dlp's output.
 OUTDATED_PATTERNS = [
@@ -140,7 +153,7 @@ class YtDlpManager:
         """Run uv pip install --target <ytdlp_dir> --upgrade yt-dlp[default] deno."""
         self.ytdlp_dir.mkdir(parents=True, exist_ok=True)
         cmd = [
-            "uv",
+            uv_executable(),
             "pip",
             "install",
             "--target",
