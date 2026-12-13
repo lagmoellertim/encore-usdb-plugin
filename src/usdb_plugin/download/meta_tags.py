@@ -30,6 +30,34 @@ KNOWN_KEYS = {
 }
 
 
+def _direct_youtube_id(value: str) -> str | None:
+    """A plain #VIDEO reference, as opposed to a comma-separated tag list."""
+    if re.fullmatch(r"[a-zA-Z0-9_-]{11}", value):
+        return value
+    if not value.startswith(("https://", "http://")):
+        return None
+    try:
+        url = urllib.parse.urlsplit(value)
+    except ValueError:
+        return None
+    host = url.netloc.lower()
+    if host == "youtu.be":
+        video_id = url.path.removeprefix("/")
+    elif host in {
+        "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+        "www.youtube-nocookie.com",
+    }:
+        if url.path == "/watch":
+            video_id = urllib.parse.parse_qs(url.query).get("v", [""])[0]
+        elif url.path.startswith(("/embed/", "/shorts/", "/live/", "/v/")):
+            video_id = url.path.split("/", 2)[2].partition("&")[0]
+        else:
+            return None
+    else:
+        return None
+    return video_id if re.fullmatch(r"[a-zA-Z0-9_-]{11}", video_id) else None
+
+
 def _parse_video_or_audio(val: str) -> str | None:
     val = val.strip()
     if not val:
@@ -165,6 +193,9 @@ def parse(video_line: str) -> dict[str, Any]:
 
     if not line:
         return {}
+
+    if video_id := _direct_youtube_id(line):
+        return {"v": video_id}
 
     tags: dict[str, Any] = {}
     pairs = line.split(",")
